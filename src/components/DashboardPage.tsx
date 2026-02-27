@@ -503,7 +503,7 @@ const truncateWords = (text = "", wordLimit = 10) => {
          <td className="px-6 py-4 text-slate-600">
   {truncateWords(
     "Hi, I'm sam calling you from ValueLoads and this is a demo campaign for testing purpose",
-    10
+    1
   )}
 </td>
         </tr>

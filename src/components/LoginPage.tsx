@@ -2,11 +2,67 @@
 
 // import type { ReactNode } from 'react'
 
-type LoginPageProps = {
-  onShowDashboard?: () => void;
-};
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { storeTokens, refreshToken } from "../utils/auth";
 
-const LoginPage = ({ onShowDashboard }: LoginPageProps) => {
+
+interface LoginPageProps {
+  onLogin?: () => void;
+}
+
+const LoginPage = ({ onLogin }: LoginPageProps) => {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  // periodically refresh token while this component is mounted
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refreshToken();
+    }, 1000 * 60 * 4); // every 4 minutes
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    try {
+      const apiUrl = `${import.meta.env.VITE_API_BASE_URL}auth/login/`;
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data?.detail || "Login failed");
+      }
+
+      // assuming the response contains auth token or user info
+      const data = await res.json();
+      console.log("login success", data);
+      // save tokens if provided
+      if (data.access || data.refresh) {
+        storeTokens(data);
+      }
+      if (onLogin) onLogin();
+      navigate("/dashboard");
+    } catch (err: unknown) {
+      console.error(err);
+      if (err instanceof Error) {
+        setError(err.message || "An error occurred");
+      } else {
+        setError("An unexpected error occurred");
+      }
+    }
+  };
+
   return (
     <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950">
       <div className="flex h-screen flex-col lg:flex-row">
@@ -84,7 +140,10 @@ const LoginPage = ({ onShowDashboard }: LoginPageProps) => {
               </div> */}
 
               {/* FORM */}
-              <form className="space-y-6">
+              <form className="space-y-6" onSubmit={handleSubmit}>
+                {error && (
+                  <p className="text-red-500 text-sm">{error}</p>
+                )}
                 <div>
                   <label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-gray-200">
                     Email <span className="text-rose-500">*</span>
@@ -93,6 +152,8 @@ const LoginPage = ({ onShowDashboard }: LoginPageProps) => {
                     type="email"
                     placeholder="info@gmail.com"
                     required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                   />
                 </div>
@@ -106,6 +167,8 @@ const LoginPage = ({ onShowDashboard }: LoginPageProps) => {
                       type="password"
                       placeholder="Enter your password"
                       required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                     />
                     <span className="absolute inset-y-0 right-4 flex items-center text-gray-400 text-base">
@@ -131,8 +194,7 @@ const LoginPage = ({ onShowDashboard }: LoginPageProps) => {
                 </div>
 
                 <button
-                  type="button"
-                  onClick={onShowDashboard}
+                  type="submit"
                   className="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-500/40 hover:bg-violet-500"
                 >
                   Sign in
@@ -143,7 +205,7 @@ const LoginPage = ({ onShowDashboard }: LoginPageProps) => {
                 Don’t have an account?{" "}
                 <button
                   type="button"
-                  onClick={onShowDashboard}
+                  onClick={() => navigate('/signup')}
                   className="font-semibold text-violet-600 hover:text-violet-700 dark:text-violet-400"
                 >
                   Sign Up
